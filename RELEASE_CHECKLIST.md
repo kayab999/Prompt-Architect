@@ -49,7 +49,8 @@ publication pending.** MIT License.
       PID lock. Backend log: `Desktop shell (PID 109800) is gone; shutting down
       sidecar.` No orphan processes.
 - [x] Normal window close: clean exit, no orphans, PID lock removed.
-- [ ] Commit and annotated tag `v1.0.3` (owner authorized; no remote push).
+- [x] Commit and annotated tag `v1.0.3` created on 2026-12-01 (owner
+      authorized; local only — no remote push).
 - [ ] Groq real generation with an API key (known pending, non-blocking by
       owner decision).
 
