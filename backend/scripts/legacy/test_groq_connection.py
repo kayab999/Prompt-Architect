@@ -15,7 +15,7 @@ async def test_groq():
     api_key = os.getenv("GROQ_API_KEY")
     print(f"Loaded key: {api_key[:5] if api_key else 'None'}")
     
-    architect = GroqArchitect(model_name="llama-3.3-70b-versatile", api_key=api_key)
+    architect = GroqArchitect(model_name="openai/gpt-oss-120b", api_key=api_key)
     print("Testing generate...")
     try:
         response = await architect.generate("Hello, are you working?")

@@ -143,7 +143,7 @@
   }
 </script>
 
-<div class="premium-panel flex flex-col h-full transition-all duration-300">
+<div class="premium-panel flex flex-col h-full transition-all duration-300 min-w-0 w-full">
   <div class="px-6 py-4 bg-[#1c2127]/50 border-b border-slate-800 flex justify-between items-center">
     <h2 class="text-sm font-bold tracking-widest text-slate-400 uppercase flex items-center gap-2">
       <span class="text-indigo-400">
@@ -232,7 +232,7 @@
         bind:value={$originalPrompt}
         placeholder="Enter your instructions here... Use XML-style tags for better results."
         readonly={$activeTemplate !== null}
-        class="w-full bg-transparent border-none focus:ring-0 text-slate-100 placeholder-slate-600 font-mono text-sm leading-relaxed resize-none p-0 transition-all"
+        class="w-full bg-transparent border-none focus:ring-0 text-slate-100 placeholder-slate-400 font-mono text-sm leading-relaxed resize-none p-0 transition-all"
         class:opacity-60={$activeTemplate !== null}
       ></textarea>
       
@@ -277,5 +277,16 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
     min-height: 160px;
+  }
+
+  /* WebKitGTK native selects may not inherit text color for the closed
+     control; force a readable value color without removing the dropdown. */
+  select.premium-input {
+    color: #e2e8f0;
+    -webkit-text-fill-color: #e2e8f0;
+  }
+  select.premium-input option {
+    color: #e2e8f0;
+    background-color: #1c2127;
   }
 </style>

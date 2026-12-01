@@ -1,10 +1,7 @@
 import time
 import json
-import logging
 import threading
 from collections import deque
-from pathlib import Path
-from typing import Dict, Any, List
 from statistics import mean
 
 from ..config import settings, logger

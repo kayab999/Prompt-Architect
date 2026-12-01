@@ -1,5 +1,5 @@
-from pydantic import BaseModel, Field, field_validator, ConfigDict
-from typing import List, Dict, Any, Optional
+from pydantic import BaseModel, Field, field_validator
+from typing import List, Dict, Any, Optional, Literal
 from datetime import datetime, timezone
 from enum import Enum
 
@@ -47,6 +47,13 @@ class CognitiveTraceEntry(BaseModel):
 USER_INPUT_MAX_LENGTH = 100_000
 
 
+def _require_non_blank(value: str) -> str:
+    """Reject empty/whitespace-only input at the API boundary (422, not 500)."""
+    if not value or not value.strip():
+        raise ValueError("Input must not be empty or whitespace-only")
+    return value
+
+
 class ProfileInfo(BaseModel):
     key: str
     name: str
@@ -65,6 +72,33 @@ class GenerateRequest(BaseModel):
     # Allow specifying a model to override the default
     model: str = "deepseek-r1:1.5b"
 
+    _validate_user_input = field_validator("user_input")(_require_non_blank)
+
+
+# Authorized completion reasons. Anything outside this set is normalized to
+# "unknown" by the provider adapters (fail-closed).
+CompletionReason = Literal[
+    "stop", "length", "content_filter", "timeout", "error", "unknown"
+]
+
+
+class CompletionInfo(BaseModel):
+    """
+    Provider completion signal, normalized to a strict contract.
+
+    `completed` is True only when the provider explicitly signalled a clean
+    stop. Missing, unknown or inconsistent signals are fail-closed: the
+    pipeline must never sign a generation it cannot prove complete.
+    """
+
+    completed: bool
+    reason: CompletionReason
+    # Original provider value, coerced to str. None is preserved (never "None").
+    provider_reason: Optional[str] = None
+    # True when the provider response carried any raw completion field, even
+    # if its value was invalid (computed before normalization).
+    signal_present: bool
+
 
 class GenerateResponse(BaseModel):
     response: str
@@ -72,6 +106,9 @@ class GenerateResponse(BaseModel):
     reason: Optional[str] = None
     iterations: int = 0
     integrity_signature: Optional[Dict[str, Any]] = None
+    # Mandatory on functional HTTP 200 responses (success and soft-fail).
+    # Transport errors keep their own 504/502/500 schemas.
+    completion: CompletionInfo
 
 
 class StatusResponse(BaseModel):
@@ -205,6 +242,8 @@ class OptimizeRequest(BaseModel):
     target_model: str
     refiner_model: str
 
+    _validate_prompt = field_validator("prompt")(_require_non_blank)
+
 
 class OptimizeResponse(BaseModel):
     optimized_prompt: str
@@ -251,6 +290,8 @@ class RefineLoopRequest(BaseModel):
     # Keep these for backward compatibility during transition if needed
     refiner_model: Optional[str] = "deepseek-r1:1.5b"
     max_iterations: int = 3
+
+    _validate_user_input = field_validator("user_input")(_require_non_blank)
 
 
 class RefineLoopResponse(BaseModel):

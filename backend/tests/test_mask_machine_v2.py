@@ -61,6 +61,12 @@ class TestMaskMachineV2(unittest.TestCase):
                 ),
                 "token_usage": {"prompt": 10, "completion": 20, "total": 30},
                 "error": None,
+                "completion": {
+                    "completed": True,
+                    "reason": "stop",
+                    "provider_reason": "stop",
+                    "signal_present": True,
+                },
             }
         )
         mock_architect.model_id = "mock-model"

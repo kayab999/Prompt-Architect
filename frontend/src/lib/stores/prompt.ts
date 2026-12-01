@@ -1,6 +1,12 @@
 import { writable, get, derived } from 'svelte/store';
 import { app } from './app';
 import { addToHistory } from './history';
+import {
+  buildModelData,
+  pickModelForProvider,
+  type ModelData,
+  type RawModel
+} from '$lib/modelFilter';
 
 // Hierarchical model selection stores
 export const provider = writable('');
@@ -56,11 +62,6 @@ interpolatedPrompt.subscribe(value => {
 });
 
 // Stores for dynamic model data
-interface ModelData {
-  providers: string[];
-  families: { [provider: string]: string[] };
-  models: { [family: string]: string[] };
-}
 export const allModelData = writable<ModelData>({ providers: [], families: {}, models: {} });
 
 // Derived stores for dropdown options
@@ -68,8 +69,8 @@ export const availableFamilies = derived([provider, allModelData], ([$provider, 
   return $provider ? $allModelData.families[$provider] || [] : [];
 });
 
-export const availableModels = derived([family, allModelData], ([$family, $allModelData]) => {
-  return $family ? $allModelData.models[$family] || [] : [];
+export const availableModels = derived([provider, allModelData], ([$provider, $allModelData]) => {
+  return $provider ? $allModelData.models[$provider] || [] : [];
 });
 
 // Function to load models from API
@@ -79,52 +80,18 @@ export async function loadModels() {
     const res = await backendFetch("/models");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    const all_models_raw: {
-      id: string;
-      provider: string;
-      requires_api_key: boolean;
-    }[] = data.models || [];
+    const all_models_raw: RawModel[] = data.models || [];
 
-    const newModelData: ModelData = {
-      providers: [],
-      families: {},
-      models: {},
-    };
-
-    all_models_raw.forEach((m) => {
-      const p = m.provider === "ollama" ? "Ollama Local" : "Groq Cloud";
-      if (!newModelData.providers.includes(p)) {
-        newModelData.providers.push(p);
-        newModelData.families[p] = ["General"];
-      }
-      const familyKey = "General";
-      if (!newModelData.models[familyKey]) {
-        newModelData.models[familyKey] = [];
-      }
-      newModelData.models[familyKey].push(m.id);
-    });
-
+    const newModelData = buildModelData(all_models_raw);
     allModelData.set(newModelData);
 
-    // Set initial selections if not already set
-    if (!get(provider)) provider.set("Ollama Local");
-    if (!get(family)) family.set("General");
-
-    // Smart default: Prefer deepseek-r1:1.5b or tinyllama if available
-    const currentModel = get(model);
-    const flattenedModels = all_models_raw.map((m) => m.id);
-
-    if (!currentModel && flattenedModels.length > 0) {
-      if (flattenedModels.includes("deepseek-r1:1.5b")) {
-        model.set("deepseek-r1:1.5b");
-      } else if (flattenedModels.includes("tinyllama:latest")) {
-        model.set("tinyllama:latest");
-      } else {
-        model.set(flattenedModels[0]);
-      }
+    // Set initial provider if not already set
+    if (!get(provider)) {
+      provider.set(newModelData.providers[0] || "Ollama Local");
     }
   } catch (error) {
-    app.setError(`Failed to load models: ${error.message}`, true);
+    const message = error instanceof Error ? error.message : String(error);
+    app.setError(`Failed to load models: ${message}`, true);
   }
 }
 
@@ -163,13 +130,11 @@ export function clearAll() {
   selectedProfileKey.set(''); // NEW: Clear selected profile too
 }
 
-// Reset family and model when provider changes
-provider.subscribe($provider => {
-  family.set('');
-  model.set('');
-});
-
-// Reset model when family changes
-family.subscribe($family => {
-  model.set('');
+// When the provider changes, keep a valid model selected for that provider.
+provider.subscribe(($provider) => {
+  const data = get(allModelData);
+  const models = ($provider && data.models[$provider]) || [];
+  const current = get(model);
+  const next = pickModelForProvider(models, current);
+  if (next !== current) model.set(next);
 });

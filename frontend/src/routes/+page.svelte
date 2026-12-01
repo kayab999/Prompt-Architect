@@ -41,7 +41,7 @@
   }
 </script>
 
-<div class="min-h-screen bg-[#0b0d0f] text-slate-200 flex flex-col p-4 md:p-8 space-y-6 max-w-[1600px] mx-auto">
+<div class="min-h-screen bg-[#0b0d0f] text-slate-200 flex flex-col p-4 md:p-8 space-y-6 max-w-[1600px] mx-auto overflow-x-hidden">
   <Header />
 
   <!-- MODE TOGGLE -->
@@ -68,7 +68,7 @@
 
   <main class="flex-grow flex flex-col">
     {#if mode === "text"}
-      <section class="grid lg:grid-cols-2 gap-8 flex-grow">
+      <section class="grid lg:grid-cols-2 gap-8 flex-grow min-w-0">
         <InputPanel />
         <OutputPanel />
       </section>

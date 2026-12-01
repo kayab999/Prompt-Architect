@@ -33,4 +33,10 @@
   .premium-input {
     @apply bg-[#1c2127] border border-slate-800 rounded-xl px-4 py-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all;
   }
+  /* WebKitGTK paints <select> with the OS theme unless the color scheme is
+     declared; this keeps the native control (and its arrow) dark and legible
+     on the dark theme without removing the native appearance. */
+  select.premium-input {
+    color-scheme: dark;
+  }
 }

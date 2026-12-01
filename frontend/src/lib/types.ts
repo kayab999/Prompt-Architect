@@ -43,3 +43,14 @@ export interface GenerateResponse {
   iterations?: number;
   integrity_signature?: Record<string, unknown> | null;
 }
+
+/** Persisted prompt history entry (used by stores/history.ts). */
+export interface HistoryItem {
+  id: number;
+  timestamp: string;
+  original: string;
+  refined: string;
+  model: string;
+  profileKey: string;
+  characters: number;
+}

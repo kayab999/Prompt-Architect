@@ -24,7 +24,7 @@ def test_profile(profile_key, profile_data, user_input):
                 {"role": "system", "content": profile_data['system_prompt']},
                 {"role": "user", "content": user_input}
             ],
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             temperature=0.7,
         )
         

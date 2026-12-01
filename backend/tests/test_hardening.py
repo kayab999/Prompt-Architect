@@ -11,7 +11,6 @@ Hardening tests (RC closure cycle):
 
 import hashlib
 import hmac
-import json
 import os
 from unittest.mock import MagicMock
 
@@ -60,6 +59,12 @@ class TestInputLimits:
             "iterations": 1,
             "token_usage": {},
             "audit_tags": [],
+            "completion": {
+                "completed": True,
+                "reason": "stop",
+                "provider_reason": "stop",
+                "signal_present": True,
+            },
             "full_trace": {
                 "success_gate": {"passed": True},
                 "integrity_signature": None,
@@ -94,7 +99,7 @@ class TestInputLimits:
         assert response.status_code == 422
 
     def test_oversized_http_body_returns_413(self):
-        """Raw body above the middleware cap is rejected before parsing."""
+        """Declared Content-Length above the cap is rejected before parsing."""
         huge_model = "m" * (2 * 1024 * 1024)
         response = client.post(
             "/generate",
@@ -105,6 +110,34 @@ class TestInputLimits:
             },
         )
         assert response.status_code == 413
+
+    def test_chunked_body_over_cap_returns_413(self):
+        """Chunked transfer (no Content-Length) must still be capped by real
+        received bytes, not just the declared header."""
+
+        def chunks():
+            yield b"x" * (512 * 1024)
+            yield b"y" * (512 * 1024)
+            yield b"z" * (8 * 1024)
+
+        response = client.post(
+            "/generate",
+            content=chunks(),
+            headers={"Content-Type": "application/json"},
+        )
+        assert response.status_code == 413
+
+    def test_body_just_below_cap_is_not_413(self):
+        """A body under 1 MiB reaches normal validation (422 on field cap)."""
+        response = client.post(
+            "/generate",
+            json={
+                "user_input": "x" * 90_000,
+                "profile_key": "technical",
+                "model": "qwen2.5:0.5b",
+            },
+        )
+        assert response.status_code != 413
 
     def test_context_window_overflow_returns_422(self):
         """Input exceeding the model's num_ctx fails with a clear message."""
@@ -125,9 +158,9 @@ class TestInputLimits:
         )
         assert response.status_code == 422
         assert "context window" in response.json()["detail"].lower()
-        """Blank content currently passes Pydantic (valid str) and is caught
-        by the pipeline contract — must surface as a controlled 4xx/500,
-        never a connection-level failure."""
+
+    def test_whitespace_only_generate_is_422(self):
+        """Blank/whitespace input is invalid input, not an internal error."""
         response = client.post(
             "/generate",
             json={
@@ -136,8 +169,20 @@ class TestInputLimits:
                 "model": "qwen2.5:0.5b",
             },
         )
-        assert response.status_code in (400, 422, 500)
+        assert response.status_code == 422
         assert "detail" in response.json()
+
+    def test_empty_generate_is_422(self):
+        """Empty string is rejected at the API boundary."""
+        response = client.post(
+            "/generate",
+            json={
+                "user_input": "",
+                "profile_key": "technical",
+                "model": "qwen2.5:0.5b",
+            },
+        )
+        assert response.status_code == 422
 
 
 # ---------- Helpers ----------

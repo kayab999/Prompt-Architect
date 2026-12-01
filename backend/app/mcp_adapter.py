@@ -19,6 +19,7 @@ from .config import settings
 from .db import list_prompts, parse_prompt_row
 from .groq_architect import GroqArchitect
 from .kayab_pipeline import PromptRefinementPipeline, SovereignCodePipeline
+from .models import CompletionInfo
 from .model_profiles import ModelProfileService
 from .ollama_architect import OllamaArchitect, _extract_models
 from .prompt_refinement import PromptLinter
@@ -40,11 +41,13 @@ __all__ = [
 ]
 
 GROQ_MODELS = [
-    # Production text models on Groq (verified against console.groq.com 2026-10-26).
-    # Retired IDs (mixtral-8x7b-32768, llama-3.2-*preview*, gemma2-9b-it,
-    # qwen-2.5-32b/coder-32b) removed — they 404 on the API now.
-    "llama-3.1-8b-instant",
-    "llama-3.3-70b-versatile",
+    # Production text models on Groq for Developer/Free accounts.
+    # Verified against https://api.groq.com/openai/v1/models (2026-11-28).
+    # Retired for Developer/Free since 2026-08-16 (Enterprise exception):
+    #   llama-3.1-8b-instant, llama-3.3-70b-versatile.
+    # Older retired IDs (mixtral-8x7b-32768, llama-3.2-*preview*, gemma2-9b-it,
+    # qwen-2.5-32b/coder-32b) also removed — they 404 on the API.
+    # No dynamic discovery in 1.0.3: this static list is the offered catalog.
     "openai/gpt-oss-120b",
     "openai/gpt-oss-20b",
 ]
@@ -134,6 +137,9 @@ async def run_refinement(
             "iterations": 0,
             "token_usage": {},
             "audit_tags": [],
+            "completion": CompletionInfo(
+                completed=False, reason="unknown", signal_present=False
+            ),
             "full_trace": {"reason": reason, "success_gate": {"passed": False, "reason": reason}},
         }
 
@@ -156,6 +162,7 @@ async def run_refinement(
         "iterations": success_gate.get("iterations_used", 0),
         "token_usage": final_output.get("token_usage", {}),
         "audit_tags": result.get("audit_tags", []),
+        "completion": result.get("completion"),
         "full_trace": result,
     }
 

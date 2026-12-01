@@ -1,6 +1,5 @@
 import psutil
 import logging
-import platform
 import shutil
 
 # Configure logging

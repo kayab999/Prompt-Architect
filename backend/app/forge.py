@@ -7,7 +7,6 @@ import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from .architect import Architect
 
 logger = logging.getLogger(__name__)
 

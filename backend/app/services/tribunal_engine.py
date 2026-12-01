@@ -3,7 +3,7 @@ import logging
 import tomllib
 import uuid # For unique VM IDs
 from pathlib import Path
-from typing import Dict, List, Optional, Any, Tuple
+from typing import Dict, List, Any, Tuple
 from .ipc_utils import read_prefixed, write_prefixed
 from .microvm_manager import MicroVMLauncher # Import the new manager
 

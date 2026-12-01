@@ -4,20 +4,26 @@
     import { isTauriRuntime } from '../services/tauri';
     import { app } from '../stores/app';
 
-    onMount(async () => {
-        if (isTauriRuntime()) {
-            const { listen } = await import('@tauri-apps/api/event');
-            
-            // Listen for sidecar errors emitted from Rust
-            const unlisten = await listen<string>('backend-error', (event) => {
-                console.error('[Sidecar Error]:', event.payload);
-                app.setError(`Backend Error: ${event.payload}`, true);
-            });
+    onMount(() => {
+        let unlisten: (() => void) | undefined;
 
-            return () => {
-                unlisten();
-            };
+        if (isTauriRuntime()) {
+            (async () => {
+                const { listen } = await import('@tauri-apps/api/event');
+
+                // Listen for sidecar errors emitted from Rust
+                unlisten = await listen<string>('backend-error', (event) => {
+                    console.error('[Sidecar Error]:', event.payload);
+                    app.setError(`Backend Error: ${event.payload}`, true);
+                });
+            })();
         }
+
+        // Synchronous cleanup: Svelte ignores a function returned from an
+        // async onMount callback, which previously leaked the listener.
+        return () => {
+            unlisten?.();
+        };
     });
 
     $: status = $connectionState.status;

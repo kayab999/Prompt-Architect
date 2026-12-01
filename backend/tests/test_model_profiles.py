@@ -19,6 +19,13 @@ GOOD_OUTPUT = (
     "<Format>Markdown with bullet points only.</Format>"
 )
 
+COMPLETE = {
+    "completed": True,
+    "reason": "stop",
+    "provider_reason": "stop",
+    "signal_present": True,
+}
+
 
 def test_family_detection_by_pattern():
     assert (
@@ -120,6 +127,7 @@ def test_pipeline_uses_system_role_for_qwen3():
             "raw_text": GOOD_OUTPUT,
             "token_usage": {"prompt": 5, "completion": 15, "total": 20},
             "error": None,
+            "completion": COMPLETE,
         }
 
     arch = MagicMock()
@@ -149,6 +157,7 @@ def test_pipeline_embeds_system_for_deepseek_r1():
             "raw_text": GOOD_OUTPUT,
             "token_usage": {"prompt": 5, "completion": 15, "total": 20},
             "error": None,
+            "completion": COMPLETE,
         }
 
     arch = MagicMock()
@@ -191,6 +200,7 @@ def test_pipeline_generic_profile_is_backward_compatible():
             "raw_text": GOOD_OUTPUT,
             "token_usage": {"prompt": 5, "completion": 15, "total": 20},
             "error": None,
+            "completion": COMPLETE,
         }
 
     arch = MagicMock()
@@ -226,6 +236,7 @@ async def test_run_refinement_carries_rules_and_generic_profile(monkeypatch):
             "raw_text": GOOD_OUTPUT,
             "token_usage": {"prompt": 5, "completion": 15, "total": 20},
             "error": None,
+            "completion": COMPLETE,
         }
     )
     monkeypatch.setattr("app.mcp_adapter._build_architect", lambda *a, **k: mock_arch)

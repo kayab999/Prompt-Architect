@@ -1,13 +1,18 @@
 import logging
 from typing import Any, Dict, List
-from .architect import Architect # Import the base class
+from .architect import (
+    Architect,  # Import the base class
+    field_value,
+    normalize_groq_completion,
+)
+from .errors import ProviderError
 
 logger = logging.getLogger(__name__)
 
 class GroqArchitect(Architect): # Inherit from Architect
     """Wraps Groq API for draft generation, matching the Architect interface."""
 
-    def __init__(self, model_name: str = "llama-3.3-70b-versatile", api_key: str | None = None):
+    def __init__(self, model_name: str = "openai/gpt-oss-120b", api_key: str | None = None):
         super().__init__(model_name=model_name) # Call parent constructor
         from groq import AsyncGroq
         
@@ -45,12 +50,32 @@ class GroqArchitect(Architect): # Inherit from Architect
                 )
 
             response = await self.client.chat.completions.create(**params)
-            text = response.choices[0].message.content or ""
+
+            # Validate the response structure BEFORE indexing choices: an empty
+            # or malformed `choices` list is a provider error, never an empty
+            # successful generation.
+            choices = field_value(response, "choices")
+            if not isinstance(choices, (list, tuple)) or not choices:
+                raise ProviderError("groq", "empty choices in response")
+            choice = choices[0]
+            message = field_value(choice, "message")
+            if message is None:
+                raise ProviderError("groq", "missing message in response")
+
+            text = field_value(message, "content") or ""
+            raw_finish_reason = field_value(choice, "finish_reason")
+            completion = normalize_groq_completion(raw_finish_reason)
+
+            usage = field_value(response, "usage")
             prompt_tokens = (
-                response.usage.prompt_tokens if response.usage else len(context) // 4
+                field_value(usage, "prompt_tokens")
+                if usage
+                else len(context) // 4
             )
             completion_tokens = (
-                response.usage.completion_tokens if response.usage else len(text) // 4
+                field_value(usage, "completion_tokens")
+                if usage
+                else len(text) // 4
             )
 
             return {
@@ -61,15 +86,13 @@ class GroqArchitect(Architect): # Inherit from Architect
                     "total": prompt_tokens + completion_tokens,
                 },
                 "confidence": 0.9,
+                "completion": completion,
             }
+        except ProviderError:
+            raise
         except Exception as e:
-            logger.error(f"Groq generation failed: {e}")
-            return {
-                "raw_text": f"Error: {str(e)}",
-                "token_usage": {"total": 0},
-                "confidence": 0.0,
-                "error": str(e),
-            }
+            logger.error("Groq generation failed: %s: %s", type(e).__name__, e)
+            raise ProviderError("groq", f"{type(e).__name__}: {e}") from e
 
     async def list_models(self) -> List[str]:
         """

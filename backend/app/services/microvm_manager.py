@@ -4,13 +4,11 @@ import time
 import requests_unixsocket
 import json
 import logging
-import struct
 import requests
 import asyncio
 import sys # Added import
 from pathlib import Path
-from typing import Optional, Dict, Any, Tuple
-import tempfile
+from typing import Optional, Dict, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -98,13 +96,13 @@ class MicroVMLauncher:
             time.sleep(0.1)
         else:
             if self.firecracker_process and self.firecracker_process.poll() is not None: # Check if it exited
-                raise RuntimeError(f"Firecracker exited prematurely during socket wait. Check console output.")
+                raise RuntimeError("Firecracker exited prematurely during socket wait. Check console output.")
             raise RuntimeError(f"Firecracker API socket {self.api_socket_path} did not appear. Firecracker process might be hung. Killing it.")
         
         # Check for immediate errors
         time.sleep(0.1) # Give it a moment
         if self.firecracker_process and self.firecracker_process.poll() is not None: # Check if it exited
-            raise RuntimeError(f"Firecracker exited immediately after socket appeared. Check console output.")
+            raise RuntimeError("Firecracker exited immediately after socket appeared. Check console output.")
 
     async def _configure_vm(self, command_image: Optional[Path] = None):
         """Configures the MicroVM via the Firecracker API."""

@@ -75,6 +75,9 @@ if __name__ == "__main__":
 
     # The "PA_PORT" signal for Tauri discovery
     print(f"PA_PORT={port}", flush=True)
+    # Capability token for private endpoints — delivered to the Tauri shell
+    # over stdout/IPC, never through an HTTP endpoint.
+    print(f"PA_TOKEN={settings.CAPABILITY_TOKEN}", flush=True)
 
     # Run the server
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="info")

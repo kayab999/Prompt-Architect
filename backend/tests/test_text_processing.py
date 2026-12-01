@@ -1,5 +1,4 @@
 import pytest
-import math
 from app.services import text_processing
 
 def test_tokenize():
@@ -50,11 +49,13 @@ def test_get_top_keywords():
 
 def test_scikit_learn_fallback_scenario():
     """Ensure our code works without sklearn import."""
-    try:
-        import sklearn
-        pytest.skip("sklearn is installed, but we want to test that our code does dependency-free calc")
-    except ImportError:
-        pass
+    import importlib.util
+
+    if importlib.util.find_spec("sklearn") is not None:
+        pytest.skip(
+            "sklearn is installed, but we want to test that our code does "
+            "dependency-free calc"
+        )
     
     corpus = ["data science", "data engineering"]
     results = text_processing.calculate_tfidf(corpus)

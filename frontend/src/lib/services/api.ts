@@ -3,6 +3,7 @@ import {
   resolveBackendBaseUrl,
   setBackendBaseUrl,
 } from "./backendUrl";
+import { isTauriRuntime } from "./tauri";
 
 let clientInitialized = false;
 

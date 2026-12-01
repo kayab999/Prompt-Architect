@@ -1,7 +1,5 @@
 import pytest
 import os
-import re
-from unittest.mock import MagicMock
 from app.services import MaskService, RuleLoader, RulesLoadError
 
 # --- 1. MaskService Tests (Real PII Redaction) ---

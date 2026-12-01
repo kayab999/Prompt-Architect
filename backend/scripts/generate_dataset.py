@@ -11,10 +11,10 @@ load_dotenv()
 
 # --- CONFIGURACIÓN GRATUITA (GROQ) ---
 # Nuevo Maestro (Más inteligente aún)
-TEACHER_MODEL = "llama-3.3-70b-versatile" 
+TEACHER_MODEL = "openai/gpt-oss-120b" 
 
 # Nuevo Aprendiz (Más rápido)
-STUDENT_MODEL = "llama-3.1-8b-instant"
+STUDENT_MODEL = "openai/gpt-oss-20b"
 
 # Archivos de salida
 GOLD_DATA_FILE = "gold_standard_examples.jsonl"

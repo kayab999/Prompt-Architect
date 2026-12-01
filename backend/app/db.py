@@ -1,17 +1,14 @@
 import sqlite3
 import json
 import logging
-from pathlib import Path
+import time
 from typing import List, Dict, Any, Optional
+
+from .config import settings
+from .models import PromptMetadata
 
 # Configure logging
 logger = logging.getLogger(__name__)
-
-# Database configuration sourced from config.py
-from .config import settings
-
-import time
-from .models import PromptMetadata
 
 DB_PATH = settings.DB_PATH
 

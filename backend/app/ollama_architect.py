@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any, Dict, List, Optional
 
-from .architect import Architect
+from .architect import (
+    Architect,
+    field_value,
+    normalize_ollama_completion,
+)
 from .config import settings
+from .errors import ProviderError, ProviderTimeout
 
 logger = logging.getLogger(__name__)
 
@@ -41,8 +47,6 @@ class OllamaArchitect(Architect):
         options: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         try:
-            import asyncio
-
             client = self._get_client()
             messages: List[Dict[str, str]] = []
             if system:
@@ -58,6 +62,12 @@ class OllamaArchitect(Architect):
                 client.chat(**request_kwargs),
                 timeout=self.timeout,
             )
+            # Capture the raw completion signal BEFORE any other processing so
+            # `signal_present` reflects what the provider actually sent.
+            raw_done = field_value(response, "done")
+            raw_done_reason = field_value(response, "done_reason")
+            completion = normalize_ollama_completion(raw_done, raw_done_reason)
+
             # SDK returns object or dict depending on version
             message = getattr(response, "message", None)
             if message is not None:
@@ -73,6 +83,7 @@ class OllamaArchitect(Architect):
                     "token_usage": {"prompt": 0, "completion": 0, "total": 0},
                     "confidence": 0.0,
                     "error": "Ollama returned empty content",
+                    "completion": completion,
                 }
 
             prompt_eval = getattr(response, "prompt_eval_count", None)
@@ -95,15 +106,19 @@ class OllamaArchitect(Architect):
                 },
                 "confidence": 0.85,
                 "error": None,
+                "completion": completion,
             }
+        except asyncio.TimeoutError as exc:
+            logger.error("Ollama generation timed out after %ss", self.timeout)
+            raise ProviderTimeout(
+                "ollama", f"timed out after {self.timeout}s"
+            ) from exc
         except Exception as exc:
             logger.error("Ollama generation failed: %s: %s", type(exc).__name__, exc)
-            return {
-                "raw_text": "",
-                "token_usage": {"prompt": 0, "completion": 0, "total": 0},
-                "confidence": 0.0,
-                "error": f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__,
-            }
+            raise ProviderError(
+                "ollama",
+                f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__,
+            ) from exc
 
     async def list_models(self) -> List[str]:
         try:

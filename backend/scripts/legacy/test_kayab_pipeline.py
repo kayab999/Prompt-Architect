@@ -28,7 +28,7 @@ async def test_pipeline():
     print("--- Testing Kayab Refinement Pipeline v2.2 (Flavors) ---")
     
     # Initialize components
-    architect = GroqArchitect(model_name="llama-3.3-70b-versatile", api_key=os.getenv("GROQ_API_KEY")) 
+    architect = GroqArchitect(model_name="openai/gpt-oss-120b", api_key=os.getenv("GROQ_API_KEY")) 
     print(f"DEBUG: Architect type is {type(architect)}")
     linter = PromptLinter()
     spec_validator = SpecValidator()

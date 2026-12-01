@@ -65,6 +65,67 @@ else
     echo "✅ PASS: Hot-path pipeline is MicroVM-free."
 fi
 
+# 7. Static analysis (ruff). Not a style rewrite: fails on real defects
+#    (unused/undefined names, broken imports) across backend code and tests.
+echo "🔍 Running ruff..."
+if [ -x backend/venv/bin/ruff ]; then
+    RUFF_BIN="backend/venv/bin/ruff"
+elif command -v ruff >/dev/null 2>&1; then
+    RUFF_BIN="$(command -v ruff)"
+else
+    RUFF_BIN=""
+fi
+if [ -z "$RUFF_BIN" ]; then
+    echo "❌ FAIL: ruff is not installed (expected in backend/venv or PATH)."
+    FAILURES=$((FAILURES+1))
+elif "$RUFF_BIN" check backend/app backend/tests; then
+    echo "✅ PASS: ruff found no defects."
+else
+    echo "❌ FAIL: ruff reported defects."
+    FAILURES=$((FAILURES+1))
+fi
+
+# 8. Backend test suite (governance, auth, error contract, credentials).
+echo "🔍 Running backend pytest suite..."
+if [ -x backend/venv/bin/python ]; then
+    PYTHON_BIN="$ROOT/backend/venv/bin/python"
+else
+    PYTHON_BIN="$(command -v python3)"
+fi
+if (cd backend && PYTHONPATH=. "$PYTHON_BIN" -m pytest tests -q); then
+    echo "✅ PASS: backend test suite is green."
+else
+    echo "❌ FAIL: backend test suite failed."
+    FAILURES=$((FAILURES+1))
+fi
+
+# 9. Frontend production build.
+echo "🔍 Building frontend..."
+if (cd frontend && npm run build >/tmp/pa_frontend_build.log 2>&1); then
+    echo "✅ PASS: frontend build succeeded."
+else
+    echo "❌ FAIL: frontend build failed (see /tmp/pa_frontend_build.log)."
+    FAILURES=$((FAILURES+1))
+fi
+
+# 9b. Frontend pure-logic unit tests (provider/model filtering).
+echo "🔍 Running frontend unit tests..."
+if (cd frontend && npm run test:unit >/tmp/pa_frontend_unit.log 2>&1); then
+    echo "✅ PASS: frontend unit tests passed."
+else
+    echo "❌ FAIL: frontend unit tests failed (see /tmp/pa_frontend_unit.log)."
+    FAILURES=$((FAILURES+1))
+fi
+
+# 10. Frontend type/component check (svelte-check).
+echo "🔍 Checking frontend types..."
+if (cd frontend && npm run check >/tmp/pa_frontend_check.log 2>&1); then
+    echo "✅ PASS: svelte-check found no errors."
+else
+    echo "❌ FAIL: svelte-check reported errors (see /tmp/pa_frontend_check.log)."
+    FAILURES=$((FAILURES+1))
+fi
+
 if [ $FAILURES -gt 0 ]; then
     echo "⛔ GATES FAILED with $FAILURES errors."
     exit 1

@@ -13,14 +13,18 @@ import json
 import logging
 import re
 from datetime import datetime, timezone
+from enum import Enum
 from typing import Any, Dict, List, Optional
 
 from .config import settings
+from .models import CompletionInfo
+from .policy import is_blocking_severity, rule_diagnostic_severity
 from .prompt_refinement import AutoFixer, Diagnostic, PromptLinter
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "1.0.2"
+# Single source of truth for the version (config.Settings.APP_VERSION).
+APP_VERSION = settings.APP_VERSION
 
 # ---------- Integrity signing (local tamper-evidence) ----------
 # The signature proves: (a) the text was not modified after signing at this
@@ -58,6 +62,49 @@ def verify_integrity_signature(payload: Optional[Dict[str, Any]], text: str) -> 
     key = (settings.SYSTEM_KEY or "").encode("utf-8")
     expected_sig = hmac.new(key, recert_json.encode("utf-8"), hashlib.sha256).hexdigest()
     return hmac.compare_digest(str(payload["signature"]), expected_sig)
+
+
+# ---------- Acceptance decision (governance gate) ----------
+# Integrity signing and semantic conformity are DIFFERENT guarantees:
+#   - a valid signature proves the text is unmodified since signing;
+#   - approval proves the output passed the blocking governance checks.
+# Only an APPROVED output may be signed. Exhausting the iteration budget is
+# never approval: unresolved blocking diagnostics mean REJECTED.
+#
+# Which diagnostics block is defined centrally in app.policy, so adding a new
+# linter code with severity="error" blocks automatically (no duplicated list).
+
+
+class AcceptanceDecision(str, Enum):
+    APPROVED = "approved"
+    RETRY = "retry"
+    REJECTED = "rejected"
+
+
+def decide_acceptance(
+    blocking: List[Diagnostic], iteration: int, max_iterations: int
+) -> AcceptanceDecision:
+    """
+    Pure acceptance policy:
+      - no blocking diagnostics            -> APPROVED
+      - blocking diagnostics + budget left -> RETRY
+      - blocking diagnostics + last pass   -> REJECTED (never approve on budget)
+    Warnings/advisories must never be passed in `blocking`; they steer the next
+    iteration but do not decide acceptance.
+    """
+    if not blocking:
+        return AcceptanceDecision.APPROVED
+    if iteration < max_iterations:
+        return AcceptanceDecision.RETRY
+    return AcceptanceDecision.REJECTED
+
+
+def _unknown_completion() -> CompletionInfo:
+    """Fail-closed placeholder for failures that never reached a provider."""
+    return CompletionInfo(
+        completed=False, reason="unknown", signal_present=False
+    )
+
 
 REFINE_SYSTEM_TEMPLATE = """You are Prompt Architect, a professional prompt engineer.
 Refine the user's request into a clear, structured prompt optimized for an LLM.
@@ -170,12 +217,18 @@ class PromptRefinementPipeline:
                 draft = await self.architect.generate(
                     working, system=system, options=opts
                 )
+            # Validate the completion contract before anything else: a missing
+            # or malformed contract is an internal error, never an approval or
+            # an artificial functional rejection.
+            completion = self._require_completion(draft)
+
             if draft.get("error"):
                 logger.error("Architect error: %s", draft.get("error"))
                 return self._fail(
                     f"Architect error: {draft.get('error')}",
                     audit_tags=audit_tags,
                     iterations=iterations_used,
+                    completion=completion,
                 )
 
             last_raw = draft.get("raw_text") or ""
@@ -193,6 +246,21 @@ class PromptRefinementPipeline:
             if out_sanitized.get("metadata", {}).get("pii_redacted"):
                 audit_tags.append("output_pii_redacted")
 
+            # Completion gate: never autofix, govern or sign a generation the
+            # provider did not signal as complete. The sanitized partial
+            # candidate is kept for diagnosis but remains unsigned.
+            if not completion.completed:
+                return self._reject(
+                    candidate,
+                    "Incomplete generation "
+                    f"(finish reason: {completion.reason})",
+                    audit_tags=audit_tags,
+                    iterations=iterations_used,
+                    token_usage=token_usage_total,
+                    requester=requester,
+                    completion=completion,
+                )
+
             # Deterministic fixes on model output
             out_diags = self.linter.lint(candidate)
             candidate, out_fixes = self.autofixer.fix(candidate, out_diags)
@@ -201,27 +269,32 @@ class PromptRefinementPipeline:
 
             # Governance regex rules on the model output
             rule_diags = self._apply_regex_rules(candidate, rules)
-            blocked = [d for d in rule_diags if d.severity == "error"]
-            advisory = [d for d in rule_diags if d.severity != "error"]
+            blocked = [d for d in rule_diags if is_blocking_severity(d.severity)]
+            advisory = [
+                d for d in rule_diags if not is_blocking_severity(d.severity)
+            ]
 
-            remaining = [
+            # Blocking diagnostics decide acceptance; advisories only steer.
+            # Any remaining error-severity linter diagnostic blocks: the
+            # autofixer already ran, so what is left is unresolved. This keeps
+            # the policy exhaustive when new linter codes are added.
+            blocking = [
                 d
                 for d in self.linter.lint(candidate)
-                if d.code in ("S001", "S004") and d.severity == "error"
+                if is_blocking_severity(d.severity)
             ]
-            remaining.extend(blocked)
-            # Advisory rule hits steer the next iteration; they do not block.
-            if advisory and iteration < self.max_iterations:
-                remaining.extend(advisory)
+            blocking.extend(blocked)
 
-            # Soft spec check
+            # Spec conformance is blocking on every iteration (previously it
+            # was silently dropped on the last pass, which could approve an
+            # out-of-spec result).
             if self.spec_validator is not None:
                 spec = self.spec_validator.get_spec(template_id)
                 spec_result = self.spec_validator.validate(
                     {"raw_text": candidate}, spec
                 )
-                if not spec_result.schema_valid and iteration < self.max_iterations:
-                    remaining.append(
+                if not spec_result.schema_valid:
+                    blocking.append(
                         Diagnostic(
                             code="SPEC",
                             category="Spec",
@@ -230,44 +303,78 @@ class PromptRefinementPipeline:
                             fixable=False,
                         )
                     )
-                    working = candidate
-                    continue
 
-            if not remaining or iteration == self.max_iterations:
-                signature = self._sign_output(candidate)
-                passed = True
-                # Prefer success if we have non-empty cleaned output
+            decision = decide_acceptance(blocking, iteration, self.max_iterations)
+
+            if decision is AcceptanceDecision.APPROVED:
                 if not candidate.strip():
-                    passed = False
                     return self._fail(
                         "Empty refined output",
                         audit_tags=audit_tags,
                         iterations=iterations_used,
+                        completion=completion,
                     )
-
+                # Signature is only generated for APPROVED (conformant) output.
+                signature = self._sign_output(candidate)
                 return {
                     "final_output": {
                         "rendered_prompt": candidate,
                         "token_usage": token_usage_total,
                     },
                     "success_gate": {
-                        "passed": passed,
+                        "passed": True,
                         "iterations_used": iterations_used,
                     },
                     "integrity_signature": signature,
+                    "completion": completion,
                     "audit_tags": list(dict.fromkeys(audit_tags)),
                     "requester": requester,
                     "control_log": [],
                 }
 
-            working = candidate
+            if decision is AcceptanceDecision.RETRY:
+                remaining = list(blocking) + list(advisory)
+                working = candidate
+                continue
 
+            # REJECTED: budget exhausted with unresolved blocking diagnostics.
+            codes = ", ".join(sorted({d.code for d in blocking}))
+            return self._reject(
+                candidate,
+                f"Max iterations reached with unresolved blocking diagnostics: {codes}",
+                audit_tags=audit_tags,
+                iterations=iterations_used,
+                token_usage=token_usage_total,
+                requester=requester,
+                completion=completion,
+            )
+
+        # Unreachable: every loop path returns or continues.
         return self._fail(
             "Max iterations reached without convergence",
             audit_tags=audit_tags,
             iterations=iterations_used,
             last_raw=last_raw,
         )
+
+    @staticmethod
+    def _require_completion(draft: Dict[str, Any]) -> CompletionInfo:
+        """
+        Enforce the Architect completion contract.
+
+        A missing or malformed `completion` block is an internal error (the API
+        maps it to 500 + incident id). It must never be silently treated as an
+        approved generation or as a functional rejection.
+        """
+        raw = draft.get("completion")
+        if not isinstance(raw, dict):
+            raise RuntimeError(
+                "Architect response is missing the completion contract"
+            )
+        try:
+            return CompletionInfo(**raw)
+        except Exception as exc:  # pydantic ValidationError and friends
+            raise RuntimeError(f"Invalid completion contract: {exc}") from exc
 
     def _governance_text(self, rules: List[Dict[str, Any]]) -> str:
         """Surface CRITICAL/HIGH governance rules as prompt guidance."""
@@ -327,9 +434,7 @@ class PromptRefinementPipeline:
                             message=str(
                                 rule.get("description", "Governance rule violated")
                             ),
-                            severity="error"
-                            if rule.get("severity") == "CRITICAL"
-                            else "warning",
+                            severity=rule_diagnostic_severity(rule.get("severity")),
                             fixable=False,
                         )
                     )
@@ -352,12 +457,46 @@ class PromptRefinementPipeline:
         ).hexdigest()
         return payload
 
+    def _reject(
+        self,
+        candidate: str,
+        reason: str,
+        audit_tags: Optional[List[str]] = None,
+        iterations: int = 0,
+        token_usage: Optional[Dict[str, int]] = None,
+        requester: Optional[Dict[str, str]] = None,
+        completion: Optional[CompletionInfo] = None,
+    ) -> Dict[str, Any]:
+        """
+        Soft-fail: keep the last candidate for the user, but it is NOT approved
+        and carries NO integrity signature (integrity != conformity).
+        """
+        logger.warning("Pipeline rejected output: %s", reason)
+        return {
+            "final_output": {
+                "rendered_prompt": candidate,
+                "token_usage": token_usage or {},
+            },
+            "success_gate": {
+                "passed": False,
+                "iterations_used": iterations,
+                "reason": reason,
+            },
+            "integrity_signature": None,
+            "completion": completion or _unknown_completion(),
+            "audit_tags": list(dict.fromkeys(audit_tags or [])),
+            "requester": requester or {},
+            "control_log": [],
+            "reason": reason,
+        }
+
     def _fail(
         self,
         reason: str,
         audit_tags: Optional[List[str]] = None,
         iterations: int = 0,
         last_raw: str = "",
+        completion: Optional[CompletionInfo] = None,
     ) -> Dict[str, Any]:
         logger.warning("Pipeline failed: %s", reason)
         return {
@@ -371,6 +510,7 @@ class PromptRefinementPipeline:
                 "reason": reason,
             },
             "integrity_signature": None,
+            "completion": completion or _unknown_completion(),
             "audit_tags": audit_tags or [],
             "control_log": [],
             "reason": reason,

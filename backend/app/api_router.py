@@ -14,13 +14,15 @@ Endpoints:
 
 import logging
 import os
+import uuid
 from typing import Optional
 
 from fastapi import APIRouter, Header, HTTPException
 
+from .errors import ProviderError, ProviderTimeout
 from .kayab_pipeline import verify_integrity_signature
 
-from .config import settings, save_groq_key, clear_groq_key, load_groq_key
+from .config import settings, save_groq_key, clear_groq_key
 from .models import (
     GenerateRequest,
     GenerateResponse,
@@ -103,13 +105,26 @@ async def generate(
             reason=reason,
             iterations=int(result.get("iterations") or 0),
             integrity_signature=signature,
+            completion=result.get("completion"),
         )
 
+    except ProviderTimeout as e:
+        logger.error("Generation timed out: %s", e)
+        raise HTTPException(status_code=504, detail="Provider timed out")
+    except ProviderError as e:
+        logger.error("Generation provider error: %s", e)
+        raise HTTPException(status_code=502, detail="Provider error")
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Generation failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Generation failed: {str(e)}")
+        incident = uuid.uuid4().hex[:8]
+        logger.error(
+            "Generation failed [incident %s]: %s", incident, e, exc_info=True
+        )
+        raise HTTPException(
+            status_code=500,
+            detail={"message": "Internal error", "incident_id": incident},
+        )
 
 
 @router.get("/models")
@@ -175,11 +190,23 @@ async def optimize(
             operational_tier=tier_name,
         )
 
+    except ProviderTimeout as e:
+        logger.error("Optimization timed out: %s", e)
+        raise HTTPException(status_code=504, detail="Provider timed out")
+    except ProviderError as e:
+        logger.error("Optimization provider error: %s", e)
+        raise HTTPException(status_code=502, detail="Provider error")
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Optimization failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Optimization failed: {str(e)}")
+        incident = uuid.uuid4().hex[:8]
+        logger.error(
+            "Optimization failed [incident %s]: %s", incident, e, exc_info=True
+        )
+        raise HTTPException(
+            status_code=500,
+            detail={"message": "Internal error", "incident_id": incident},
+        )
 
 
 @router.post("/settings/groq", response_model=GroqKeyStatusResponse)

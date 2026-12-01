@@ -2,6 +2,7 @@
   import { connectionState } from '$lib/services/api';
   import { isTauri } from '$lib/services/tauri';
   import { clearAll } from '$lib/stores/prompt';
+  import pkg from '../../../package.json';
 </script>
 
 <header class="flex justify-between items-center px-2 py-4 bg-transparent border-b border-slate-800/50 mb-6">
@@ -10,7 +11,7 @@
       <span class="text-2xl">📐</span>
     </div>
     <div>
-      <h1 class="text-xl font-black text-white tracking-tighter italic">PROMPT ARCHITECT <span class="text-xs font-normal not-italic text-slate-500 ml-1">v1.0.2</span></h1>
+      <h1 class="text-xl font-black text-white tracking-tighter italic">PROMPT ARCHITECT <span class="text-xs font-normal not-italic text-slate-500 ml-1">v{pkg.version}</span></h1>
       <div class="flex items-center gap-2">
         <div class="relative flex items-center justify-center">
             <span class="absolute w-2 h-2 rounded-full animate-ping opacity-75"

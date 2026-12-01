@@ -1,0 +1,104 @@
+# RC6 traceability bundle
+
+Generated: 2026-11-28
+
+This record documents the exact source state and artifacts of candidate
+`1.0.3-rc.6`. The full binary diff and per-file hashes are kept outside the
+repository at `/tmp/opencode/pa_rc6_traceability/` (ephemeral).
+
+## Source reference
+
+- Branch: `main`, HEAD `424d72714263cfa414f6dd28bd2e7dd2a1f30de7`
+- Worktree is the source of truth: no commit, tag, or branch exists for 1.0.3.
+- Changed files: 70 (modified + untracked, excluding build outputs).
+
+## Artifacts
+
+```
+330c694ed6298cafa9a3e50377bb48cd7512344cb92d20c932cf5dfff03c25f4  frontend/src-tauri/target/release/bundle/deb/Prompt Architect_1.0.3-rc.6_amd64.deb
+8d4a688eb6b82ec4cf03293fbbc7cd1c40887e1d5f4c3983d4f6321d9e91d7f5  frontend/src-tauri/binaries/pa-backend-x86_64-unknown-linux-gnu
+8d4a688eb6b82ec4cf03293fbbc7cd1c40887e1d5f4c3983d4f6321d9e91d7f5  /usr/bin/pa-backend
+```
+
+## Bundle contents
+
+- `git-diff-binary-HEAD.patch` — `git diff --binary HEAD` (full source delta).
+- `status-porcelain.txt` — `git status --porcelain=v1`.
+- `changed-files.txt` — modified + untracked files.
+- `changed-files-sha256.txt` — SHA-256 of every changed file.
+- `artifacts-sha256.txt` — deb, built sidecar and installed sidecar.
+
+## Changed files and SHA-256
+
+```
+0866c0a2e124385462c5ef0ebfd71c1b1cb214d665fc62faea7f55cf95019ae1  backend/app/api_router.py
+08cd3d2064389392415346bd8f2befea695dfebeba132dbb46b3a617d8cb94be  backend/app/architect.py
+475124057b7732e1a11ae7fe633a19f95f1bba6188b8eb3056c2877832724843  backend/app/config.py
+d30a965586a9ce271a66d0268c87ef892b1b04817b4e61e954ae878356fc6047  backend/app/db.py
+0d89cbaf57770be70a4b4a13514fdcfa7bf04fa3bd067a3be640a816bc460e0a  backend/app/errors.py
+5a7b47934fe0a22cd1235393b5de121e67924c35bf083fd5d0f36dc2cd5f7ca5  backend/app/forge.py
+46484c74051cab0805f50e62b55715aae40518a337db08d7c54220c98f3255f1  backend/app/groq_architect.py
+85c847e904d7a4d196a0d5422f885acbbfc19165f2cf142055a89cd1371dce0b  backend/app/hal.py
+b1592f9a8a911b161ea8ff26032fc49db0b88ba3d1d722282af4329d7d322244  backend/app/kayab_pipeline.py
+274d164253fc19e1b62513c34ffcab68644bcd053384a744a4647f95d105fe71  backend/app/main.py
+09d057301949aec6253e7ec40cadc12dccab024e98af18398b269da3f2f046a6  backend/app/mask_service.py
+0bbbe67043427f2f533617fab1ceb3c95496bc8dadb07ba8887b0ff148f06494  backend/app/mcp_adapter.py
+ebbb6afeb99756af716dc3bdfc05a873f5dbf32d5f143dc7ffe664aa3b05644e  backend/app/mcp_server.py
+c576e5723ca91605cfc6d47130f1668ccd61e07c3cf2d023ba260382f28d19c4  backend/app/models.py
+60aea125d53995ee893714e005e11cd42eff3f61d5cff4c4a8f543a3ec287f39  backend/app/ollama_architect.py
+087e241a0d0c15f24de7d6a2c6b588b43562a49d3e55fa40e7fe3b417b6e2f41  backend/app/policy.py
+b11462c90c0aca1a8cabfb7265bbb9ba190676e059f5f903b76de23f3e9c9f0a  backend/app/services/microvm_manager.py
+aec587ac7809a87a55483c340da069abf6d7a2821840853c5e079fb15de24e09  backend/app/services/telemetry_service.py
+55baa312207dd2ef67c1e5a277cc257c5d937c7f73876377a5f5df572e1ac861  backend/app/services/tribunal_engine.py
+613bc6ac0a4bbb95555985388e99e49c4efb34e2a2a5887e5ddea46398b1d644  backend/app/spec_validator.py
+3bd5b1f7c7ddea5324e5657993467742269b40a51ba626960f49b358f0c74e07  backend/app/sqlog/manager.py
+1aca8d332f2381b5613275040eca665b87e937ff4cd1ee952443059e178a8c27  backend/app/sqlog/models.py
+d72f430b54a0a49c919aa2da5e2308fc2f33db46fc9d52f8a3be0797080691e3  backend/entry.py
+7a3997ff9e9f7e2cbcf5e880d41801cab897e7be09a02ed67eb0858b6fd20c00  backend/scripts/generate_dataset.py
+d744d46bd11e26005b8571037d084912c7ac8444a5b8f2f32673ee2fea69dc8a  backend/scripts/legacy/test_groq_connection.py
+18ca1695418d7cbb6397fe39cad27f67e5fa93e1dbe96499b59e3a4ecc851256  backend/scripts/legacy/test_kayab_pipeline.py
+79da523f869bf590d3ffd42bea3732da3ebabeb6813cc9522b749ab0102f423d  backend/scripts/test_profiles.py
+f563064248ac86d1ca7f7ffa46ec7c2857b854989baefcb3fd24886e6f0843b7  backend/tests/conftest.py
+b24c18bda13b43efccd9517ae4af68f5e61c0c7db033bf6ed81a772423f9118b  backend/tests/test_architects_completion.py
+7c188e01addd00efc45120939d050e7cc79df4d7c3dcb5fd98ae17b39f17c7d0  backend/tests/test_auth.py
+c7410ad6c76c2c14c1075edbd0a6db8ca043e0e014191f1d47c10500e1aa5c78  backend/tests/test_credentials.py
+9f8c0358a325d82975cbaca6a9fab2a50c75c68f51ef95e54200ea250994e69b  backend/tests/test_error_contract.py
+f3fb6870074e8eb7f70559f121ba26759c61db4847e585f004a37c99099394ca  backend/tests/test_governance_acceptance.py
+6476895a429348a0eecdf5925853e5d26b2e973a9559cf9477943d6f5d791985  backend/tests/test_hardening.py
+69378f0aa9ff1f2629d2f35f482f72c47bd84a8be07910cfd4208918ea0ab789  backend/tests/test_integration.py
+379e6f8a224f9fe55f94a65c52e0b04df6bbb29cedd8597d5082ccc8b41c5300  backend/tests/test_mask_machine_v2.py
+edc9e1ac0111db11f44022c282bc0fe4edcec0f5b095b8c42ae7177380833d9e  backend/tests/test_model_profiles.py
+473ce971a93bc8f60acfc77a36344f322290ac33e20364b7d591ef9df09d7d8f  backend/tests/test_pipeline_contracts.py
+d28953668dd28524138e641c5a6c19d9f543fed10d50654c32303ffec377ad3f  backend/tests/test_policy.py
+37e307407da22e9918ecc570051c1043ef3b1608f9158c7cb290b7fb0d24a238  backend/tests/test_rc_integrity.py
+21a75a8c05417cd14072554fc620aa7a5030eafe901741d7e025a898e02c1dee  backend/tests/test_text_processing.py
+cce4619077640b41dfe017d0f161676e07dfcadcf7d40737ba8f32065dc4c091  backend/tests/test_version_coherence.py
+7b1d4232561dbc551804ef362a2e70b70c54c6f4b1414047fdfb9226927c778b  CHANGELOG-rc.md
+8a5e94fd173a1cbc01fb4acecd6678c382d448e65aaa6fb0ff19ad053389a643  ci/gates.sh
+5ff1c6b5bc62dee5b9dfe468591f2689653e6a9605dec3ac6448643a855961e5  docs/P13_TRUNCATION_EVIDENCE.md
+731889b27bb6a0f8012f5cfeb80448ee9eb4443632cda31a7df60628e61ade66  docs/SECURITY_MODEL.md
+07f4d882d1b60a8ef2d8668d427539dbbfb9ba5a1ec4f10ee7b1f58f27a69170  frontend/package.json
+e32657baf631d7c5f4dc67b4b2ee0ec8e7d5b3c41860e09cddce7c0377cd80bc  frontend/postcss.config.js
+fc9cf37c508a740dde880354250c4c0309d481348fb14ff46bf18f37aec1b606  frontend/src/app.css
+102e6c42f7fc9a7a719748a59334aceaf6ca505dc4f74d6622cd41236533b775  frontend/src/lib/components/BackendStatus.svelte
+2e0f37f48c7ff5711fc89b52837a723263518809481bf52eabfe6f23371e566c  frontend/src/lib/components/Header.svelte
+32e546c6d48d8fd420cf17c41e2ff9096c4f0963b6f8dcbcc27c4c6bc7e0edfb  frontend/src/lib/components/InputPanel.svelte
+4beb107e653ee6e968691c23f639298908de67c6480dbfb7808db959451acb57  frontend/src/lib/components/OutputPanel.svelte
+e48c38805dbd5716347fdb8302b31a7cac64b02fca508075b8c14422c831c833  frontend/src/lib/components/ProfileSelector.svelte
+c801364965715e92a75d23b3e5d71e681a637caa7c85877b5cf25fbf09aefa76  frontend/src/lib/modelFilter.ts
+4a59a86fc1cc0577b5edeccc9b438ee3dd9b2b00fceabcb0fb1bccf5133b1523  frontend/src/lib/services/api.ts
+332c15dbb12336b4f8bcaf782e231c39e9b72121de83eca1b5df9da39d37850f  frontend/src/lib/services/backendUrl.ts
+6d923353e6d689360023a021bd23b913683c41d43d81e33e6792354fb72569fe  frontend/src/lib/services/tauri.ts
+caf48367c76c12513a4d21170e32e790e3f8a85a5e4e7c5324656405a52f1011  frontend/src/lib/stores/prompt.ts
+d90893efc09cc848a626152b7e89fbb26e656f21980952c9133a0fed58679528  frontend/src/lib/types.ts
+7f5505b3fda4711aeaddf7c45cf1f03cb2580141532f8d46e44a3552a690baa2  frontend/src/routes/+page.svelte
+a3de27295080aca9e9a38e2164ae3612914ec4ce2e925f99c5724cd5a02b4a90  frontend/src-tauri/Cargo.lock
+5b0943118da70afcfcf289a6d765c966740ec670a25757af4ba5ec5574389064  frontend/src-tauri/Cargo.toml
+a8270154de10a8a3ac810b9ba4bfbc054b3ed8deddb8739abdd07bcb8ec27cc9  frontend/src-tauri/src/lib.rs
+4c137909e54aa69785146d6b7defe9b2e0ec4d47887b2612de06411db1f158d6  frontend/src-tauri/tauri.conf.json
+363a9518322ae8dba271cc7ff8272648e8306f9ffdb9d813600b60caf57f645a  frontend/tailwind.config.js
+5e05cb81c9fbaf0d72318ff5c483637c5b755ac4da5705ed5c9f2d0d478a16c7  frontend/tests/modelFilter.test.mjs
+7d291d937391cb7b1200d534a6a111b933ebac3c971545ab648bba1afaf4b266  frontend/verify-ui1.sh
+943a80cfd6f6b3031ba39809174db09108104c582c9d47c2ce8b6228999e9f8e  README.md
+08fd9e63487c1dd642768dce2a14a9c17b467138908a74e37cc2d502aac9db0c  RELEASE_CHECKLIST.md
+```

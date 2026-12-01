@@ -5,14 +5,19 @@ Tests the full flow: Request → Router → MCP Adapter → Kayab Pipeline → R
 Uses FastAPI TestClient for HTTP-level testing.
 """
 
-import pytest
-from unittest.mock import patch, AsyncMock, MagicMock
+from unittest.mock import patch, AsyncMock
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.config import settings
 
 client = TestClient(app)
+
+COMPLETE = {
+    "completed": True,
+    "reason": "stop",
+    "provider_reason": "stop",
+    "signal_present": True,
+}
 
 
 class TestHealthEndpoints:
@@ -26,7 +31,11 @@ class TestHealthEndpoints:
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "online"
-        assert data["version"] == "1.0.2"
+        # Track the app constant instead of duplicating the version string,
+        # so a release bump does not silently break this contract test.
+        from app.config import settings
+
+        assert data["version"] == settings.APP_VERSION
 
 
 class TestModelsEndpoint:
@@ -49,7 +58,8 @@ class TestModelsEndpoint:
         ids = [
             (m.get("id") if isinstance(m, dict) else str(m)).lower() for m in models
         ]
-        assert any("llama" in mid for mid in ids)
+        # Groq catalog (F-05) is always present; Ollama models depend on the host.
+        assert any("gpt-oss" in mid for mid in ids) or any("llama" in mid for mid in ids)
 
 
 class TestProfilesEndpoint:
@@ -136,6 +146,7 @@ class TestGenerateEndpoint:
             "iterations": 2,
             "token_usage": {"total": 500},
             "audit_tags": ["flavor_technical"],
+            "completion": COMPLETE,
             "full_trace": {
                 "success_gate": {"passed": True},
                 "integrity_signature": {"signature": "abc"},
@@ -156,6 +167,9 @@ class TestGenerateEndpoint:
         assert data["success"] is True
         assert data["iterations"] == 2
         assert data["integrity_signature"] == {"signature": "abc"}
+        assert data["completion"]["completed"] is True
+        assert data["completion"]["reason"] == "stop"
+        assert data["completion"]["signal_present"] is True
 
     @patch("app.api_router.run_refinement", new_callable=AsyncMock)
     def test_generate_hard_fail_empty(self, mock_refinement):
@@ -166,6 +180,7 @@ class TestGenerateEndpoint:
             "iterations": 1,
             "token_usage": {},
             "audit_tags": [],
+            "completion": COMPLETE,
             "full_trace": {
                 "success_gate": {"passed": False, "reason": "Architect error: boom"},
                 "reason": "Architect error: boom",
@@ -192,6 +207,7 @@ class TestGenerateEndpoint:
             "iterations": 3,
             "token_usage": {},
             "audit_tags": [],
+            "completion": COMPLETE,
             "full_trace": {
                 "success_gate": {
                     "passed": False,

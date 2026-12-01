@@ -18,7 +18,10 @@ export function isTauriRuntime(): boolean {
 export async function initializeTauri() {
   if (isTauriRuntime()) {
     isTauri.set(true);
-    const { appWindow } = await import('@tauri-apps/api/window');
+    // Tauri v2: `appWindow` was removed from the API; window controls must use
+    // getCurrentWindow(). Using the old export threw at runtime (undefined).
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    const appWindow = getCurrentWindow();
 
     document.getElementById('minimize-btn')?.addEventListener('click', () => appWindow.minimize());
     document.getElementById('maximize-btn')?.addEventListener('click', () => appWindow.toggleMaximize());

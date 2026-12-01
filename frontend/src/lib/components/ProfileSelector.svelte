@@ -83,6 +83,10 @@
     box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.5);
   }
 
+  .profile-select option:disabled {
+    color: #94a3b8;
+  }
+
   .error-message {
     padding: 1rem;
     border-radius: 0.375rem;

@@ -53,7 +53,7 @@
   }
 </script>
 
-<div class="premium-panel flex flex-col h-full relative group">
+<div class="premium-panel flex flex-col h-full relative group min-w-0 w-full">
   <div class="px-6 py-4 bg-[#1c2127]/50 border-b border-slate-800 flex justify-between items-center">
     <h2 class="text-sm font-bold tracking-widest text-slate-400 uppercase flex items-center gap-2">
       <span class="text-indigo-400"></span>
@@ -75,7 +75,7 @@
       readonly 
       bind:value={$refinedPrompt}
       placeholder="Your architectural masterpiece will appear here..."
-      class="flex-grow bg-transparent border-none focus:ring-0 text-indigo-100 placeholder-slate-700 font-mono text-sm leading-relaxed resize-none p-0"
+      class="flex-grow bg-transparent border-none focus:ring-0 text-indigo-100 placeholder-slate-400 font-mono text-sm leading-relaxed resize-none p-0"
     ></textarea>
   </div>
   

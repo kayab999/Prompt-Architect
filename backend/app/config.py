@@ -3,8 +3,10 @@ import sys
 import socket
 import logging
 import secrets
+import stat
+import tempfile
 from pathlib import Path
-from typing import Optional
+from typing import Mapping, Optional
 from dotenv import load_dotenv
 import platformdirs
 from pydantic_settings import BaseSettings
@@ -37,11 +39,75 @@ LOG_FILE = DATA_DIR / "backend.log"
 PID_FILE = DATA_DIR / ".pa-backend.pid"
 PROFILES_DIR = DATA_DIR / "profiles"
 
+
+def _secure_data_dir(path: Path) -> None:
+    """
+    Enforce that the secrets root is owned by the current user and private.
+
+    Per-file 0600 is not enough if another user can modify the directory: they
+    could replace `.system_key` and forge local signatures. So the directory
+    itself is part of the trust boundary. On POSIX we tighten it to 0700 and
+    refuse to run if it belongs to someone else.
+    """
+    if os.name == "nt":
+        return
+    try:
+        st = path.stat()
+    except OSError as exc:
+        raise RuntimeError(
+            f"Data directory {path} is not accessible: {exc}"
+        ) from exc
+    if not stat.S_ISDIR(st.st_mode):
+        raise RuntimeError(f"Data directory {path} is not a directory")
+    if st.st_uid != os.geteuid():
+        raise RuntimeError(
+            f"Data directory {path} is owned by uid {st.st_uid}, not the current "
+            f"user ({os.geteuid()}). Refusing to use it as the secrets root."
+        )
+
+    desired = 0o700
+    if stat.S_IMODE(st.st_mode) != desired:
+        try:
+            os.chmod(path, desired)
+        except OSError as exc:
+            raise RuntimeError(
+                f"Could not restrict permissions on {path} to 0700: {exc}"
+            ) from exc
+        logger.info("Restricted data directory %s to 0700", path)
+
+    if stat.S_IMODE(path.stat().st_mode) & 0o077:
+        raise RuntimeError(
+            f"Data directory {path} is not private (mode "
+            f"{stat.S_IMODE(path.stat().st_mode):o}); refusing to store secrets."
+        )
+
+
+def _harden_private_file(path: Path) -> None:
+    """Ensure an existing secret file is owned by us and mode 0600."""
+    if os.name == "nt" or not path.exists():
+        return
+    st = path.stat()
+    if st.st_uid != os.geteuid():
+        raise RuntimeError(
+            f"Secret file {path} is owned by uid {st.st_uid}, not the current "
+            f"user ({os.geteuid()})."
+        )
+    if stat.S_IMODE(st.st_mode) != 0o600:
+        try:
+            os.chmod(path, 0o600)
+        except OSError as exc:
+            raise RuntimeError(
+                f"Could not restrict permissions on {path} to 0600: {exc}"
+            ) from exc
+
+
 try:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     PROFILES_DIR.mkdir(parents=True, exist_ok=True)
 except Exception as e:
     logger.critical(f"Could not create data directories at {DATA_DIR}. Error: {e}")
+
+_secure_data_dir(DATA_DIR)
 
 # File Handler
 try:
@@ -56,6 +122,37 @@ except Exception as e:
     logger.warning(f"Could not set up file logging at {LOG_FILE}. Error: {e}")
 
 
+def _atomic_write_private(path: Path, value: str) -> None:
+    """
+    Atomically write a secret file with restrictive permissions from creation.
+
+    Uses mkstemp in the target directory + os.replace, so:
+      - the file never exists with looser permissions (unlike write-then-chmod),
+      - readers never observe a partially written secret,
+      - updating an existing file works (no O_EXCL conflict).
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(path.parent), prefix=f".{path.name}.", text=True
+    )
+    try:
+        if os.name != "nt":
+            os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(value)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+        if os.name != "nt":
+            os.chmod(path, 0o600)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def get_or_create_system_key() -> str:
     env_key = os.getenv("PA_SYSTEM_KEY")
     if env_key:
@@ -63,13 +160,12 @@ def get_or_create_system_key() -> str:
 
     key_file = DATA_DIR / ".system_key"
     if key_file.exists():
+        _harden_private_file(key_file)
         return key_file.read_text().strip()
 
     new_key = secrets.token_urlsafe(32)
     try:
-        key_file.write_text(new_key)
-        if os.name != "nt":
-            os.chmod(key_file, 0o600)
+        _atomic_write_private(key_file, new_key)
     except Exception as e:
         logger.warning(f"Could not save system key. {e}")
     return new_key
@@ -89,14 +185,19 @@ GROQ_KEY_FILE = DATA_DIR / ".groq_key"
 def load_groq_key() -> Optional[str]:
     if not GROQ_KEY_FILE.exists():
         return None
+    try:
+        _harden_private_file(GROQ_KEY_FILE)
+    except RuntimeError as exc:
+        # A foreign-owned key file is not trusted; ignore it and let the user
+        # re-enter the key (which recreates it with safe ownership/mode).
+        logger.error("Refusing to load Groq key: %s", exc)
+        return None
     value = GROQ_KEY_FILE.read_text().strip()
     return value or None
 
 
 def save_groq_key(key: str) -> None:
-    GROQ_KEY_FILE.write_text(key)
-    if os.name != "nt":
-        os.chmod(GROQ_KEY_FILE, 0o600)
+    _atomic_write_private(GROQ_KEY_FILE, key)
 
 
 def clear_groq_key() -> None:
@@ -125,6 +226,20 @@ OLLAMA_ONLINE = check_ollama_status()
 
 
 # --- 4. Settings Class ---
+def _resolve_auth_required(env: Mapping[str, str]) -> bool:
+    """
+    Decide whether private endpoints require the capability token.
+
+    Fail closed by default. `PA_DEV=1` is an explicit, documented exception for
+    browser-only development, but it is ignored when the process runs inside a
+    packaged app (`PA_PACKAGED=1`, injected by the Tauri shell), so a stray
+    environment variable cannot disable auth in a distributed build.
+    """
+    if env.get("PA_PACKAGED") == "1":
+        return True
+    return env.get("PA_DEV") != "1"
+
+
 class Settings:
     BACKEND_DIR: Path = Path(__file__).resolve().parent.parent
     PROJECT_ROOT: Path = BACKEND_DIR.parent
@@ -143,6 +258,14 @@ class Settings:
     )
     SYSTEM_KEY: str = SYSTEM_KEY
     ENV: str = os.getenv("PA_ENV", "production")
+    # Per-instance capability token for private endpoints. Delivered to the
+    # Tauri shell via stdout (PA_TOKEN=...) and then over Tauri IPC only —
+    # never through an HTTP discovery endpoint. PA_DEV=1 is the explicit,
+    # documented exception for browser-only development.
+    CAPABILITY_TOKEN: str = os.getenv("PA_CAPABILITY_TOKEN") or secrets.token_urlsafe(32)
+    PACKAGED: bool = os.getenv("PA_PACKAGED") == "1"
+    DEV_MODE: bool = os.getenv("PA_DEV") == "1" and not PACKAGED
+    AUTH_REQUIRED: bool = _resolve_auth_required(os.environ)
     OLLAMA_ONLINE: bool = OLLAMA_ONLINE
     OLLAMA_TIMEOUT: float = float(os.getenv("OLLAMA_TIMEOUT", "300"))
     OLLAMA_HOST: str = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
@@ -154,7 +277,7 @@ class Settings:
         "TRUE",
         "yes",
     )
-    APP_VERSION: str = "1.0.2"
+    APP_VERSION: str = "1.0.3"
 
     PROFILES_PATH: Path = BACKEND_DIR / "app" / "profiles.yml"
     MODEL_PROFILES_PATH: Path = BACKEND_DIR / "model_profiles.yml"
