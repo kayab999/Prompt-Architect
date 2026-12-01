@@ -9,8 +9,9 @@ diff and per-file hashes are kept outside the repository at
 ## Source reference
 
 - Branch: `main`, base `424d72714263cfa414f6dd28bd2e7dd2a1f30de7`.
-- Release commit: `release: Prompt Architect 1.0.3` plus the
-  orphan-prevention fix; the annotated tag `v1.0.3` marks both.
+- Release history: from `release: Prompt Architect 1.0.3` through the
+  orphan-prevention fix and the installed-validation record; the annotated tag
+  `v1.0.3` marks the final state.
 - Files changed vs. base: 75.
 
 ## Artifacts

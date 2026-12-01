@@ -39,11 +39,16 @@ publication pending.** MIT License.
 
 ### Pending for 1.0.3
 
-- [ ] Install the deb via `apt install --allow-downgrades` and confirm
-      `dpkg -l` → `1.0.3`, `/usr/bin/pa-backend` hash `3e8076dc…ffada`, and the
-      embedded LICENSE.
-- [ ] Installed-app check: launch, `/status`, selectors, clean window close,
-      and SIGTERM of the UI → no orphan sidecar.
+- [x] Installed via `apt install --allow-downgrades --reinstall` (2026-12-01):
+      `dpkg -l` → `1.0.3`, `/usr/bin/pa-backend` SHA-256 `3e8076dc…ffada`,
+      `/usr/lib/Prompt Architect/LICENSE` present (1063 bytes, MIT).
+- [x] Installed-app check (2026-12-01): the app launches, `/status` → `1.0.3`,
+      sidecar receives `PA_UI_PID=<shell pid>`, Groq catalog shows only the two
+      GPT-OSS models.
+- [x] SIGTERM of the UI: sidecar exited on its own within ~2 s and removed the
+      PID lock. Backend log: `Desktop shell (PID 109800) is gone; shutting down
+      sidecar.` No orphan processes.
+- [x] Normal window close: clean exit, no orphans, PID lock removed.
 - [ ] Commit and annotated tag `v1.0.3` (owner authorized; no remote push).
 - [ ] Groq real generation with an API key (known pending, non-blocking by
       owner decision).
