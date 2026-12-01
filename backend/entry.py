@@ -12,6 +12,7 @@ logger = logging.getLogger("PromptArchitect")
 
 from app.main import app
 from app.config import settings
+from app.sidecar_lifecycle import arm_parent_watchdog, clear_pid_file, ui_pid_from_env
 
 def _looks_like_our_backend(pid: int) -> bool:
     """Guard against PID reuse: a live PID in the lockfile may belong to an
@@ -64,6 +65,14 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     check_pid_lock()
+
+    # If the Tauri shell dies from a signal, its CloseRequested handler never
+    # runs. Follow the shell PID so this process cannot outlive it and leave an
+    # orphan that holds the PID lock (which blocks the next launch).
+    arm_parent_watchdog(
+        ui_pid_from_env(),
+        on_exit=lambda: clear_pid_file(settings.PID_FILE),
+    )
 
     port = args.port
     if port == 0:

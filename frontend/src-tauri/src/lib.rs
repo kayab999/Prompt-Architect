@@ -284,6 +284,9 @@ pub fn run() {
                 // Marks a distributed build: the backend must never honor
                 // PA_DEV=1 here, even if the user's environment sets it.
                 .env("PA_PACKAGED", "1")
+                // Lets the sidecar exit if this shell dies from a signal
+                // (logout, crash, SIGKILL), where CloseRequested never runs.
+                .env("PA_UI_PID", std::process::id().to_string())
                 .spawn()
                 .expect("failed to spawn sidecar");
 

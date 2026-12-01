@@ -10,12 +10,24 @@ publication pending.** MIT License.
 - Version: `1.0.3` (backend `/status`, `package.json`, `tauri.conf.json`,
   `Cargo.toml`, `Cargo.lock` all aligned).
 - Deb: `frontend/src-tauri/target/release/bundle/deb/Prompt Architect_1.0.3_amd64.deb`
-  - SHA-256: `dbe48eaee89c1f478b41c5ead33365d35af343d1b6fa270714b7ab67356ec024`
+  - SHA-256: `c4b981d3a6e515c405feaf2864e6766dc67f8280000716925d8baa541df8a71e`
   - Version `1.0.3`, arch `amd64`, depends `libwebkit2gtk-4.1-0, libgtk-3-0`.
   - Embeds `/usr/lib/Prompt Architect/LICENSE` (MIT).
 - Sidecar (`pa-backend-x86_64-unknown-linux-gnu`, embedded in the deb):
-  - SHA-256: `4194e06babcaa5fafa7506804630b1cb0f3f17ed489fad03a7988a80ce9639b8`
+  - SHA-256: `3e8076dcf6f028103cf70432bf0de41100029b3432e280f2954497ecf49ffada`
   - Byte-identical to `dist/pa-backend` and `frontend/src-tauri/binaries/…`.
+
+### Orphan-prevention fix (post-install finding)
+
+- Reproduced: killing the UI by signal left `pa-backend` alive with the PID
+  lock held; the next launch then failed with exit code 1.
+- Fix: Tauri passes `PA_UI_PID`; `backend/app/sidecar_lifecycle.py` watches it
+  and terminates the sidecar (removing its lock) when the shell disappears.
+  Not armed when `PA_UI_PID` is unset (manual runs).
+- Tests: `backend/tests/test_sidecar_lifecycle.py` (10 cases) plus a functional
+  run: watched process killed → sidecar exits, PID file removed.
+- Normal window close still uses the Tauri `CloseRequested` handshake and was
+  re-verified clean (no orphans, PID file removed).
 - Sidecar smoke (fixed port 8801): `/status` → `1.0.3`, token length 43,
   `/models` 403 without token and 200 with token, Groq catalog
   `['openai/gpt-oss-120b', 'openai/gpt-oss-20b']`.
@@ -27,9 +39,11 @@ publication pending.** MIT License.
 
 ### Pending for 1.0.3
 
-- [ ] Install the deb via `apt install` and confirm `dpkg -l` → `1.0.3`,
-      `/usr/bin/pa-backend` hash `4194e06…639b8`, and the embedded LICENSE.
-- [ ] Installed-app check (launch, `/status`, selectors, clean sidecar exit).
+- [ ] Install the deb via `apt install --allow-downgrades` and confirm
+      `dpkg -l` → `1.0.3`, `/usr/bin/pa-backend` hash `3e8076dc…ffada`, and the
+      embedded LICENSE.
+- [ ] Installed-app check: launch, `/status`, selectors, clean window close,
+      and SIGTERM of the UI → no orphan sidecar.
 - [ ] Commit and annotated tag `v1.0.3` (owner authorized; no remote push).
 - [ ] Groq real generation with an API key (known pending, non-blocking by
       owner decision).

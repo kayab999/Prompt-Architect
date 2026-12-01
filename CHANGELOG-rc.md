@@ -4,15 +4,29 @@
 
 Primera versión estable de la línea 1.0.3. Consolida F-03A, UI-3 y F-05.
 
+### Corrección post-instalación: el sidecar ya no sobrevive a la UI
+- Defecto reproducible: `shutdown_backend()` solo se ejecutaba en
+  `WindowEvent::CloseRequested`. Si la UI moría por señal (logout, cuelgue del
+  escritorio, SIGKILL), el sidecar quedaba huérfano con el PID lock tomado y el
+  siguiente arranque fallaba con código 1.
+- Arreglo: la shell pasa su PID como `PA_UI_PID`; `backend/app/sidecar_lifecycle.py`
+  arma un watchdog que termina el sidecar (y elimina su PID lock) cuando el
+  proceso de la UI desaparece o deja de parecer la shell. Funciona también a
+  través del bootloader de PyInstaller. Sin `PA_UI_PID` (arranque manual) no se
+  arma, así que el backend suelto sigue funcionando igual.
+- Pruebas: `backend/tests/test_sidecar_lifecycle.py` (10 casos) y verificación
+  funcional: `PA_UI_PID=<pid>` + muerte del proceso vigilado → el sidecar sale
+  y elimina el lock.
+
 ### Artefacto estable
 - Deb: `Prompt Architect_1.0.3_amd64.deb`
-  (SHA-256 `dbe48eaee89c1f478b41c5ead33365d35af343d1b6fa270714b7ab67356ec024`).
+  (SHA-256 `c4b981d3a6e515c405feaf2864e6766dc67f8280000716925d8baa541df8a71e`).
 - Sidecar: `pa-backend-x86_64-unknown-linux-gnu`
-  (SHA-256 `4194e06babcaa5fafa7506804630b1cb0f3f17ed489fad03a7988a80ce9639b8`).
+  (SHA-256 `3e8076dcf6f028103cf70432bf0de41100029b3432e280f2954497ecf49ffada`).
 - `/status` → `1.0.3`; token de capacidad de 43 caracteres; endpoints privados
   403 sin token y 200 con token.
 - P13 re-ejecutado sobre la fuente 1.0.3: 1 passed.
-- Gates: `ci/gates.sh` verde (ruff 0, pytest 204 passed + 1 skipped, npm build,
+- Gates: `ci/gates.sh` verde (ruff 0, pytest 214 passed + 1 skipped, npm build,
   npm test:unit 6/6, svelte-check 0 errores, cargo check/test 10/10).
 
 ### Licencia

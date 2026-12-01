@@ -8,22 +8,31 @@ diff and per-file hashes are kept outside the repository at
 
 ## Source reference
 
-- Branch: `main`, base HEAD `424d72714263cfa414f6dd28bd2e7dd2a1f30de7`
-- The stable commit and annotated tag `v1.0.3` record this state permanently.
-- Changed files vs. base HEAD: 72.
+- Branch: `main`, base `424d72714263cfa414f6dd28bd2e7dd2a1f30de7`.
+- Release commit: `release: Prompt Architect 1.0.3` plus the
+  orphan-prevention fix; the annotated tag `v1.0.3` marks both.
+- Files changed vs. base: 75.
 
 ## Artifacts
 
 ```
-dbe48eaee89c1f478b41c5ead33365d35af343d1b6fa270714b7ab67356ec024  frontend/src-tauri/target/release/bundle/deb/Prompt Architect_1.0.3_amd64.deb
-4194e06babcaa5fafa7506804630b1cb0f3f17ed489fad03a7988a80ce9639b8  frontend/src-tauri/binaries/pa-backend-x86_64-unknown-linux-gnu
+c4b981d3a6e515c405feaf2864e6766dc67f8280000716925d8baa541df8a71e  frontend/src-tauri/target/release/bundle/deb/Prompt Architect_1.0.3_amd64.deb
+3e8076dcf6f028103cf70432bf0de41100029b3432e280f2954497ecf49ffada  frontend/src-tauri/binaries/pa-backend-x86_64-unknown-linux-gnu
 ```
+
+## Post-install finding and fix
+
+- Killing the UI by signal left the sidecar running with the PID lock held.
+- Fix: Tauri passes `PA_UI_PID`; `backend/app/sidecar_lifecycle.py` watches it
+  and terminates the sidecar (removing its lock) when the shell disappears.
+- Coverage: `backend/tests/test_sidecar_lifecycle.py` (10 cases) and a manual
+  functional run (watched process killed → sidecar exited, PID file removed).
 
 ## Bundle contents
 
-- `git-diff-binary-HEAD.patch` — full source delta vs. base HEAD.
-- `status-porcelain.txt` — `git status --porcelain=v1`.
-- `changed-files.txt` — modified + untracked files.
+- `git-diff-binary-base.patch` — full source delta vs. base commit.
+- `status-porcelain.txt` — `git status --porcelain=v1` at collection time.
+- `changed-files.txt` — modified + new files vs. base.
 - `changed-files-sha256.txt` — SHA-256 of every changed file.
 - `artifacts-sha256.txt` — deb and built sidecar.
 
@@ -49,10 +58,11 @@ c576e5723ca91605cfc6d47130f1668ccd61e07c3cf2d023ba260382f28d19c4  backend/app/mo
 b11462c90c0aca1a8cabfb7265bbb9ba190676e059f5f903b76de23f3e9c9f0a  backend/app/services/microvm_manager.py
 aec587ac7809a87a55483c340da069abf6d7a2821840853c5e079fb15de24e09  backend/app/services/telemetry_service.py
 55baa312207dd2ef67c1e5a277cc257c5d937c7f73876377a5f5df572e1ac861  backend/app/services/tribunal_engine.py
+af5191baeba0b2f0f86ee9ca23c48c0ffbb6e7dd0c3f184eb3fe6b5540998551  backend/app/sidecar_lifecycle.py
 613bc6ac0a4bbb95555985388e99e49c4efb34e2a2a5887e5ddea46398b1d644  backend/app/spec_validator.py
 3bd5b1f7c7ddea5324e5657993467742269b40a51ba626960f49b358f0c74e07  backend/app/sqlog/manager.py
 1aca8d332f2381b5613275040eca665b87e937ff4cd1ee952443059e178a8c27  backend/app/sqlog/models.py
-d72f430b54a0a49c919aa2da5e2308fc2f33db46fc9d52f8a3be0797080691e3  backend/entry.py
+a764761836ff550e199f4d3de88e7be31dae2ef510728781a7e5ad3d26a3f691  backend/entry.py
 7a3997ff9e9f7e2cbcf5e880d41801cab897e7be09a02ed67eb0858b6fd20c00  backend/scripts/generate_dataset.py
 d744d46bd11e26005b8571037d084912c7ac8444a5b8f2f32673ee2fea69dc8a  backend/scripts/legacy/test_groq_connection.py
 18ca1695418d7cbb6397fe39cad27f67e5fa93e1dbe96499b59e3a4ecc851256  backend/scripts/legacy/test_kayab_pipeline.py
@@ -70,12 +80,14 @@ edc9e1ac0111db11f44022c282bc0fe4edcec0f5b095b8c42ae7177380833d9e  backend/tests/
 473ce971a93bc8f60acfc77a36344f322290ac33e20364b7d591ef9df09d7d8f  backend/tests/test_pipeline_contracts.py
 d28953668dd28524138e641c5a6c19d9f543fed10d50654c32303ffec377ad3f  backend/tests/test_policy.py
 37e307407da22e9918ecc570051c1043ef3b1608f9158c7cb290b7fb0d24a238  backend/tests/test_rc_integrity.py
+6b5d6e22c46d0446219d9db18a732854306509ca156794d9ed1dcf3ebe49dede  backend/tests/test_sidecar_lifecycle.py
 21a75a8c05417cd14072554fc620aa7a5030eafe901741d7e025a898e02c1dee  backend/tests/test_text_processing.py
 cce4619077640b41dfe017d0f161676e07dfcadcf7d40737ba8f32065dc4c091  backend/tests/test_version_coherence.py
-85ce313b390dddd60d6cf2504d2d32567abac91d1b42df0aa1504be619189326  CHANGELOG-rc.md
+6262c963fb56aefadaa660797e500b419c0c81dcbb0c83ea5c6330f6633d5f9d  CHANGELOG-rc.md
 8a5e94fd173a1cbc01fb4acecd6678c382d448e65aaa6fb0ff19ad053389a643  ci/gates.sh
 9532d7683d54caa89dfc6eecff67031b7f4a1564bf755380874e5d4569fe87e3  docs/P13_TRUNCATION_EVIDENCE.md
 3cbc9e1999218d2f5ea5755e462ec291cafaca6db5f60c00163e24ad8511e813  docs/RC6_TRACEABILITY.md
+d6fcbad3ccbd601c8f31001a15829a66f2b99d85245a886fcca953923ab7a7cc  docs/RELEASE_1.0.3_TRACEABILITY.md
 731889b27bb6a0f8012f5cfeb80448ee9eb4443632cda31a7df60628e61ade66  docs/SECURITY_MODEL.md
 a213bda104271b9e927bf021ec2417e4458b757792d374d7855f883e4d156fdb  frontend/package.json
 e32657baf631d7c5f4dc67b4b2ee0ec8e7d5b3c41860e09cddce7c0377cd80bc  frontend/postcss.config.js
@@ -94,12 +106,12 @@ d90893efc09cc848a626152b7e89fbb26e656f21980952c9133a0fed58679528  frontend/src/l
 7f5505b3fda4711aeaddf7c45cf1f03cb2580141532f8d46e44a3552a690baa2  frontend/src/routes/+page.svelte
 134e1f745d324478fa4b75abc267a17d7ab0bfbb4914190384fbae8889f62253  frontend/src-tauri/Cargo.lock
 11ce1a50850e2cbf340f2e753930d8696b85750f8d03285cdc52e1f25e42ca83  frontend/src-tauri/Cargo.toml
-a8270154de10a8a3ac810b9ba4bfbc054b3ed8deddb8739abdd07bcb8ec27cc9  frontend/src-tauri/src/lib.rs
+a3a73d4f5355f9b44e743d76db05234ca3d29f0c950886d9f915496c65f7bcae  frontend/src-tauri/src/lib.rs
 2123f2e953f59947bba05dfe7e9367c96c6716eb25ef4dba5defbd328eab5795  frontend/src-tauri/tauri.conf.json
 363a9518322ae8dba271cc7ff8272648e8306f9ffdb9d813600b60caf57f645a  frontend/tailwind.config.js
 5e05cb81c9fbaf0d72318ff5c483637c5b755ac4da5705ed5c9f2d0d478a16c7  frontend/tests/modelFilter.test.mjs
 7d291d937391cb7b1200d534a6a111b933ebac3c971545ab648bba1afaf4b266  frontend/verify-ui1.sh
 ca678ab3fe63cd3d32ac376cb5951d116682b75c9733130b297ab64f935beb8a  LICENSE
 6a608f843d1c6026ecb9248a849879aa855c518dbf8cfa423215935ace50cb1d  README.md
-87b283b6bf968a1b38f81203133f56f528ba1f04f8d9e90e9954bdf05bc60b71  RELEASE_CHECKLIST.md
+6c15c7cdef074d399d7bba711cb276b4c5c03a3122fe6c85614e39db50b6cf14  RELEASE_CHECKLIST.md
 ```
